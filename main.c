@@ -232,27 +232,34 @@ void cat_file(const char *objHash , const char *type){
         return;
     }   
 
-     size_t header_len = (size_t)(separator - decompressed);
+    size_t header_len = (size_t)(separator - decompressed);
 
     /* This example handles blob objects only. */
-    if (header_len < 6 ||
-    memcmp(decompressed, "blob ", 5) != 0 
-    || memcmp(decompressed, "tree ", 5) != 0) {
-    fprintf(stderr, "Not a valid object\n");
-    free(decompressed);
-    free(compressed);
-    return;
-}
+    if (header_len < 6 || memcmp(decompressed, "blob ", 5) != 0 
+    && memcmp(decompressed, "tree ", 5) != 0)
+    {
+         fprintf(stderr, "Not a valid object\n");
+         goto deallocate_resourses;
+    }
+    int type_size = 0;
+    if(memcmp(decompressed, "blob ", 5) == 0){
+        type_size = 5;
+    } 
+    else if(memcmp(decompressed, "tree " , 5) == 0) {
+        type_size = 5;
+    }
 
-     /* Parse the content length after "blob ". */
+    else if(memcmp(decompressed, "commit " , 7) == 0) {
+        type_size = 7;
+    }
+
+     /* Parse the content length after object ". */
     char size_text[32];
-    size_t digits = header_len - 5;
+    size_t digits = header_len - type_size;
 
     if (digits == 0 || digits >= sizeof(size_text)) {
-        fprintf(stderr, "Invalid blob size\n");
-        free(decompressed);
-        free(compressed);
-        return;
+        fprintf(stderr, "Invalid object size\n");
+        goto deallocate_resourses;
     }
 
     memcpy(size_text, decompressed + 5, digits);
@@ -264,39 +271,37 @@ void cat_file(const char *objHash , const char *type){
 
     if (*end != '\0' || end == size_text ||
     parsed_size > SIZE_MAX) {
-        fprintf(stderr, "Invalid blob size\n");
-        free(decompressed);
-        free(compressed);
-        return;
+        fprintf(stderr, "Invalid object size\n");
+        goto deallocate_resourses;
     }
 
-   size_t blob_size = (size_t)parsed_size;
+   size_t object_size = (size_t)parsed_size;
    size_t header_and_separator = header_len + 1;
 
-   if (blob_size != decompressSize - header_and_separator) {
-        fprintf(stderr, "Blob size does not match object data\n");
-        free(decompressed);
-        free(compressed);
-        return;
+   if (object_size != decompressSize - header_and_separator) {
+        fprintf(stderr, "Object size does not match object data\n");
+        goto deallocate_resourses;
     }   
     
    
     if(strcmp(type , "-p") == 0){
-        /* Output binary-safe content, without the Git header. */
-        fwrite(separator + 1,1,blob_size,stdout);
+        /* Output binary-safe content, without the NGit header. */
+        fwrite(separator + 1,1,object_size,stdout);
     }
     else if(strcmp(type , "-s") == 0){
-        printf("%lu\n",blob_size);
+        printf("%lu\n",object_size);
     }
     else if(strcmp(type , "-t") == 0){
-        printf("blob\n");
+        fwrite(decompressed, 1, type_size-1, stdout);
+        printf("\n");
     }
     else{
         fprintf(stderr,"error: unknown switch `%s\'\n",type);
     }
+
+    deallocate_resourses:
     free(compressed);
     free(decompressed);
-
 }
 
 int add_file(const char *path, IndexTable *idxtbl){
