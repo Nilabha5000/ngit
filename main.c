@@ -12,6 +12,7 @@
 #include "obj_map.h"
 #include "hash.h"
 #include "index.h"
+#include "file_list.h"
 int init(){
      //for getting the current working directory
      char cwd[1024] = {0};
@@ -150,7 +151,7 @@ void hash_Obj(const char *filename , const char *mode){
     if(mode != NULL && strcmp(mode , "-w") == 0){
         //checking if .ngit exists or not.
         if(!directory_exists(".ngit/objects")){
-            fprintf(stderr, "fatal: not a git repository\n");
+            fprintf(stderr, "fatal: not a ngit repository\n");
             goto deallocate;
         }
        save_object(blob, blobsize, hashHex);
@@ -168,7 +169,7 @@ void cat_file(const char *objHash , const char *type){
         return;
     }
     if(!directory_exists(".ngit")){
-            fprintf(stderr, "fatal: not a git repository\n");
+            fprintf(stderr, "fatal: not a ngit repository\n");
             return;
     }
     
@@ -454,7 +455,7 @@ int add_all(const char *path , IndexTable *idxtbl){
 void add(const char *path){
     
     if(!directory_exists(".ngit")){
-        fprintf(stderr, "fatal: not a git repository\n");
+        fprintf(stderr, "fatal: not a ngit repository\n");
         return;
     }
 
@@ -488,6 +489,222 @@ void add(const char *path){
     free_entries(&idxtbl);
     destroy_obj_table(idxtbl.entries);
 
+
+}
+
+int is_modified(const char *path , const char *sha){
+    if(!path || !sha) return -1;
+    int fd = open(path, O_RDONLY);
+    if(fd == -1){
+        
+        fprintf(stderr,"fatal: could not open \'%s\' for reading: No such file or directory\n", path);
+        return -1;
+    }
+    //calculating the size of file contents.
+    off_t size = lseek(fd, 0, SEEK_END);
+
+    if (size == (off_t)-1) {
+        perror("lseek");
+        close(fd);
+        return -1;
+    }
+
+    if (lseek(fd, 0, SEEK_SET) == (off_t)-1) {  // Return to beginning
+       perror("lseek");
+       close(fd);
+       return -1;
+    }
+    //allocating the buffer for content.
+    unsigned char *content = malloc(size);
+
+    if(content == NULL){
+        perror("content buffer allocation failed");
+        close(fd);
+        return -1;
+    }
+    //read the contents of file.
+    if(read(fd , content, (size_t)size) < 0){
+        perror("read failed");
+        close(fd);
+        free(content);
+        return -1;
+    }
+    close(fd);
+    
+    size_t blobSize = 0;
+    unsigned char *blob = create_object(content,(size_t)size, &blobSize);
+    
+    if(blob == NULL){
+        free(content);
+        return -1;
+    }
+    free(content);
+    char hashHex[HASH_SIZE+1];
+
+    create_hash(blob,blobSize,hashHex, HASH_SIZE+1);
+
+    if(!validate_hash(hashHex)){
+        fprintf(stderr, "fatel: not a valid generated hash\n");
+        free(blob);
+        return -1;
+    }
+    if(!validate_hash(sha)){
+        fprintf(stderr, "fatel: not a valid hash\n");
+        free(blob);
+        return -1;
+    }
+ 
+    free(blob);
+    if(strcmp(hashHex,sha) != 0){
+        return 1;
+    }
+
+    return 0;
+}
+
+
+int status_helper(const char *path , IndexTable *idxtbl , FileList *untracked , FileList *modified){
+    if(!path || !idxtbl || !untracked || !modified) return 0;
+
+    DIR *dir = opendir(path);
+    if(dir == NULL){
+        perror("opendir failed");
+        return 0;
+    }
+
+    struct dirent *entry;
+
+    while((entry = readdir(dir)) != NULL){
+        if((strcmp(path, ".") == 0 && strcmp(entry->d_name, ".ngit") == 0) || strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name,"..") == 0) continue;
+
+        char *newpath = malloc(strlen(path) + strlen(entry->d_name) +3);
+        
+            if(newpath == NULL){
+               closedir(dir);
+               perror("malloc");
+               return 0;
+            }
+        int n = 0;
+            
+        if(entry->d_type == DT_DIR){
+            n = sprintf(newpath,"%s/%s",path,entry->d_name);
+            newpath[n] = '\0';
+
+            if(status_helper(newpath,idxtbl,untracked, modified) == 0){
+                closedir(dir);
+                free(newpath);
+                return 0;
+            }
+            free(newpath);
+        }
+        else if(entry->d_type == DT_REG){
+            if(strcmp(path, ".") == 0)
+               n = sprintf(newpath,"%s",entry->d_name);
+            else
+               n = sprintf(newpath,"%s/%s",path,entry->d_name);
+            newpath[n] = '\0';
+
+            
+            if(!exists(idxtbl->entries,newpath)){
+                filelist_append(untracked, newpath);
+            }
+            else{
+                IndexEntry *idxentry = (IndexEntry*)get_obj(idxtbl->entries, newpath);
+
+                if(idxentry == NULL){
+                   closedir(dir);
+                   free(newpath);
+                   return 0;
+                }
+
+                int flag = is_modified(newpath, idxentry->hash);
+
+                if(flag == -1){
+                    fprintf(stderr, "error in is_modified\n");
+                    closedir(dir);
+                    free(newpath);
+                    return 0;
+                }
+
+                if(flag){
+                    filelist_append(modified, newpath);
+                }
+            }
+
+            free(newpath);
+        }
+
+    }
+
+    closedir(dir);
+    return 1;
+}
+void status(){
+    
+    if(!directory_exists(".ngit")){
+        fprintf(stderr, "fatal: not a ngit repository\n");
+        return;
+    }
+    IndexTable idxtbl;
+    idxtbl.entries = NULL;
+
+    if(load_indexes(&idxtbl) == 0){
+        return;
+    }
+
+    FileList untracked;
+    FileList modified;
+   
+    if(filelist_init(&untracked) == 0){
+        perror("FileList initialzation failed");
+        goto deallocate_resources;
+    }
+    
+    if(filelist_init(&modified) == 0){
+        perror("FileList initialization failed");
+        goto deallocate_resources;
+    }
+    
+    if(status_helper(".", &idxtbl, &untracked, &modified) == 0){
+        goto deallocate_file_name_list;
+    }
+
+    if(!empty(idxtbl.entries)){
+        printf("Tracked files\n");
+        for(struct bucket_list *i = idxtbl.entries->begin; i != NULL; i = i->next){
+
+        for(struct bucket *j = i->start; j != NULL; j = j->next){
+
+            IndexEntry *idxentry = (IndexEntry *)j->value;
+            
+            printf("\t\033[32mnew file:  %s\033[0m\n",idxentry->path);
+        }
+      }
+      printf("\n");
+    }
+   
+    if(modified.size != 0){
+        
+        for(int i = 0; i < modified.size; ++i){
+            printf("\t\033[31mmodified:  %s\033[0m\n",filelist_get(&modified, (size_t)i));
+        }
+
+        printf("\n");
+    }
+
+    if(untracked.size != 0){
+       printf("Untracked files\n");
+        for(int i = 0; i < untracked.size; ++i){
+            printf("\t\033[31m%s\033[0m\n",filelist_get(&untracked, (size_t)i));
+        }
+        printf("\n");
+    }
+    deallocate_file_name_list:
+    filelist_free(&untracked);
+    filelist_free(&modified);
+    deallocate_resources:
+    free_entries(&idxtbl);
+    destroy_obj_table(idxtbl.entries);
 
 }
 int main(int argc , char *argv[]){
@@ -532,6 +749,9 @@ int main(int argc , char *argv[]){
         add(path);
         free(path);
     
+    }
+    else if(strcmp(argv[1], "status") == 0){
+        status();
     }
     else
       fprintf(stderr , "ngit: \'%s\' is not a ngit command\n", argv[1]);

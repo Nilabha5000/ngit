@@ -112,7 +112,7 @@ struct obj_table *create_table(){
 }
 int empty(struct obj_table *obj){
     
-    return (obj->begin == NULL);
+    return (obj->begin == NULL || !obj->count);
 }
 void *get_obj(struct obj_table *obj, const char *key){
     if(obj == NULL) return NULL;
@@ -127,6 +127,21 @@ void *get_obj(struct obj_table *obj, const char *key){
         node = node->next;
     }
     return NULL;
+}
+
+int exists(struct obj_table *obj, const char *key){
+    if(obj == NULL) return 0;
+    unsigned long h = djb2(key);
+    int index = (int)(h % (unsigned long)obj->size);
+    if(obj->table[index] == NULL)
+        return 0;
+    struct bucket *node = obj->table[index]->start;
+    while(node){
+        if(strcmp(node->key,key) == 0)
+            return 1;
+        node = node->next;
+    }
+    return 0;
 }
 void destroy_obj_table(struct obj_table *obj){
     if(obj == NULL) return;

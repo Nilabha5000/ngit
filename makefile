@@ -2,7 +2,7 @@ CC = gcc
 #CFLAGS = -Wall -Wextra -g
 LDFLAGS = -lz -lcrypto
 
-SOURCES = main.c index.c object.c compression.c obj_map.c hash.c
+SOURCES = main.c index.c object.c compression.c obj_map.c hash.c file_list.c
 TARGET = ngit
 
 all: $(TARGET)

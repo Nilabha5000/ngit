@@ -15,14 +15,15 @@ struct obj_table{
     struct bucket_list **table;
     struct bucket_list *begin;
     struct bucket_list *end;
-    int count;
-    int size;
+    int count; // this is for size
+    int size; // this is for capacity
     int min_cap;
 };
 
 struct obj_table *create_table();
 
 void *get_obj(struct obj_table * , const char *);
+int exists(struct obj_table * , const char *);
 int empty(struct obj_table *);
 void *del_obj(struct obj_table *, const char *);
 int insert_obj(struct obj_table * , const char *, void *);
