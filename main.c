@@ -652,8 +652,8 @@ void status(){
         return;
     }
 
-    FileList untracked;
-    FileList modified;
+    FileList untracked = {0};
+    FileList modified = {0};
    
     if(filelist_init(&untracked) == 0){
         perror("FileList initialzation failed");
@@ -677,7 +677,7 @@ void status(){
 
             IndexEntry *idxentry = (IndexEntry *)j->value;
             
-            printf("\t\033[32mnew file:  %s\033[0m\n",idxentry->path);
+            printf("\t\033[32m%s\033[0m\n",idxentry->path);
         }
       }
       printf("\n");

@@ -39,7 +39,7 @@ struct bucket_list *create_bucket_list(){
     return buck_list;
 }
 struct bucket_list **rehash(struct obj_table *obj , int new_size){
-    if(obj == NULL) return NULL;
+    if(obj == NULL || new_size <= 0) return NULL;
     struct bucket_list **new_table = (struct bucket_list**)calloc(new_size, sizeof(struct bucket_list*));
 
     if(new_table == NULL) return NULL;
@@ -111,7 +111,7 @@ struct obj_table *create_table(){
     return obj;
 }
 int empty(struct obj_table *obj){
-    
+    if(obj == NULL) return 0;
     return (obj->begin == NULL || !obj->count);
 }
 void *get_obj(struct obj_table *obj, const char *key){
