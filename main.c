@@ -616,7 +616,7 @@ int status_helper(const char *path , IndexTable *idxtbl , FileList *untracked , 
                    free(newpath);
                    return 0;
                 }
-
+                idxentry->seen = 1;
                 int flag = is_modified(newpath, idxentry->hash);
 
                 if(flag == -1){
@@ -654,7 +654,6 @@ void status(){
 
     FileList untracked = {0};
     FileList modified = {0};
-   
     if(filelist_init(&untracked) == 0){
         perror("FileList initialzation failed");
         goto deallocate_resources;
@@ -664,6 +663,7 @@ void status(){
         perror("FileList initialization failed");
         goto deallocate_resources;
     }
+    
     
     if(status_helper(".", &idxtbl, &untracked, &modified) == 0){
         goto deallocate_file_name_list;
@@ -691,6 +691,22 @@ void status(){
 
         printf("\n");
     }
+    
+    if(!empty(idxtbl.entries)){
+        for(struct bucket_list *i = idxtbl.entries->begin; i != NULL; i = i->next){
+
+        for(struct bucket *j = i->start; j != NULL; j = j->next){
+
+            IndexEntry *idxentry = (IndexEntry *)j->value;
+            
+            if(!idxentry->seen){
+                printf("\t\033[31mdeleted:  %s\033[0m\n",idxentry->path);
+            }
+            
+        }
+      }
+      printf("\n");
+    }
 
     if(untracked.size != 0){
        printf("Untracked files\n");
@@ -699,6 +715,8 @@ void status(){
         }
         printf("\n");
     }
+
+    
     deallocate_file_name_list:
     filelist_free(&untracked);
     filelist_free(&modified);

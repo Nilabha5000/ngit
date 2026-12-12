@@ -192,7 +192,7 @@ int add_index(IndexTable *idxtbl , unsigned int mode , const char *hash, const c
     }
 
     idxentry->mode = mode;
-    
+    idxentry->seen = 0;
     if((idxentry->path = strdup(path)) == NULL){
         perror("path allocation for index entry failed");
         free(idxentry);

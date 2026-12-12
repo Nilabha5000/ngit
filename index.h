@@ -6,6 +6,7 @@ typedef struct {
     unsigned int mode;
     char hash[HASH_SIZE+1];
     char *path;
+    int seen;
 } IndexEntry;
 
 typedef struct{
