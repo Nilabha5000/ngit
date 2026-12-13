@@ -70,6 +70,7 @@ int load_indexes(IndexTable *idxtbl){
         }
 
         idxentry->mode = mode;
+        idxentry->seen = 0;
         if(!validate_hash(hash_token)){
             free(idxentry);
             destroy_obj_table(idxtbl->entries);

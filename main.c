@@ -606,7 +606,12 @@ int status_helper(const char *path , IndexTable *idxtbl , FileList *untracked , 
 
             
             if(!exists(idxtbl->entries,newpath)){
-                filelist_append(untracked, newpath);
+                if(filelist_append(untracked, newpath) == 0){
+                    fprintf(stderr, "filelist append failed\n"); 
+                    closedir(dir);
+                    free(newpath);
+                    return 0;
+                }
             }
             else{
                 IndexEntry *idxentry = (IndexEntry*)get_obj(idxtbl->entries, newpath);
@@ -627,7 +632,13 @@ int status_helper(const char *path , IndexTable *idxtbl , FileList *untracked , 
                 }
 
                 if(flag){
-                    filelist_append(modified, newpath);
+
+                    if(filelist_append(modified, newpath) == 0){
+                        fprintf(stderr, "filelist append failed\n"); 
+                        closedir(dir);
+                        free(newpath);
+                        return 0;
+                    }
                 }
             }
 
