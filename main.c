@@ -12,7 +12,7 @@
 #include "obj_map.h"
 #include "hash.h"
 #include "index.h"
-#include "file_list.h"
+#include "obj_list.h"
 int init(){
      //for getting the current working directory
      char cwd[1024] = {0};
@@ -562,8 +562,10 @@ int is_modified(const char *path , const char *sha){
     return 0;
 }
 
-
-int status_helper(const char *path , IndexTable *idxtbl , FileList *untracked , FileList *modified){
+void free_filename(void *filename){
+    free(filename);
+}
+int status_helper(const char *path , IndexTable *idxtbl , ObjList *untracked , ObjList *modified){
     if(!path || !idxtbl || !untracked || !modified) return 0;
 
     DIR *dir = opendir(path);
@@ -606,7 +608,7 @@ int status_helper(const char *path , IndexTable *idxtbl , FileList *untracked , 
 
             
             if(!exists(idxtbl->entries,newpath)){
-                if(filelist_append(untracked, newpath) == 0){
+                if(objlist_append(untracked, strdup(newpath)) == 0){
                     fprintf(stderr, "filelist append failed\n"); 
                     closedir(dir);
                     free(newpath);
@@ -633,7 +635,7 @@ int status_helper(const char *path , IndexTable *idxtbl , FileList *untracked , 
 
                 if(flag){
 
-                    if(filelist_append(modified, newpath) == 0){
+                    if(objlist_append(modified, strdup(newpath)) == 0){
                         fprintf(stderr, "filelist append failed\n"); 
                         closedir(dir);
                         free(newpath);
@@ -663,14 +665,14 @@ void status(){
         return;
     }
 
-    FileList untracked = {0};
-    FileList modified = {0};
-    if(filelist_init(&untracked) == 0){
+    ObjList untracked = {0};
+    ObjList modified = {0};
+    if(objlist_init(&untracked, free_filename) == 0){
         perror("FileList initialzation failed");
         goto deallocate_resources;
     }
     
-    if(filelist_init(&modified) == 0){
+    if(objlist_init(&modified, free_filename) == 0){
         perror("FileList initialization failed");
         goto deallocate_resources;
     }
@@ -697,7 +699,7 @@ void status(){
     if(modified.size != 0){
         
         for(int i = 0; i < modified.size; ++i){
-            printf("\t\033[31mmodified:  %s\033[0m\n",filelist_get(&modified, (size_t)i));
+            printf("\t\033[31mmodified:  %s\033[0m\n",(char *)objlist_get(&modified, (size_t)i));
         }
 
         printf("\n");
@@ -722,15 +724,15 @@ void status(){
     if(untracked.size != 0){
        printf("Untracked files\n");
         for(int i = 0; i < untracked.size; ++i){
-            printf("\t\033[31m%s\033[0m\n",filelist_get(&untracked, (size_t)i));
+            printf("\t\033[31m%s\033[0m\n",(char*)objlist_get(&untracked, (size_t)i));
         }
         printf("\n");
     }
 
     
     deallocate_file_name_list:
-    filelist_free(&untracked);
-    filelist_free(&modified);
+    objlist_free(&untracked);
+    objlist_free(&modified);
     deallocate_resources:
     free_entries(&idxtbl);
     destroy_obj_table(idxtbl.entries);
