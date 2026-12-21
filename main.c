@@ -13,6 +13,7 @@
 #include "hash.h"
 #include "index.h"
 #include "obj_list.h"
+#include "tree.h"
 int init(){
      //for getting the current working directory
      char cwd[1024] = {0};
@@ -783,6 +784,13 @@ int main(int argc , char *argv[]){
     }
     else if(strcmp(argv[1], "status") == 0){
         status();
+    }
+    else if(strcmp(argv[1], "write-tree") == 0){
+        char *sha = build_tree(".");
+
+        if(sha){
+            printf("%s\n",sha);
+        }
     }
     else
       fprintf(stderr , "ngit: \'%s\' is not a ngit command\n", argv[1]);

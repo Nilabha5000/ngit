@@ -14,7 +14,7 @@ typedef struct {
 /* Initialize the list */
 int objlist_init(ObjList *list, void (*deallocate)(void *));
 
-/* Append a object (the list makes its own copy) */
+/* Append a object */
 int objlist_append(ObjList *list, void* obj);
 
 /* Get a object by index */
