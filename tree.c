@@ -331,15 +331,16 @@ unsigned char * build_tree_recurrsive(const char *path , int *is_empty){
     }
 
     SHA1(tree, tree_size, tree_hash);
-    if(strcmp(path, ".") == 0){
-        printf("Header: %.*s\n", header_len, tree);
-
-        printf("Tree data:\n");
-
-        for (size_t i = 0; i < tree_data_size; i++) {
-              printf("%c ", tree[header_len + 1 + i]);
-        }
-        printf("\n");
+    char hash_hex[41] = {0};
+    //converting the object hash into hex decimal form
+    for(int i = 0; i < SHA_DIGEST_LENGTH; ++i){
+        snprintf(hash_hex + i * 2, 3, "%02x", tree_hash[i]);
+    }
+    hash_hex[40] = '\0';
+    if(save_object(tree, tree_size, hash_hex) == 0){
+        fprintf(stderr, "failed to save tree object\n");
+        free(tree_hash);
+        tree_hash = NULL;
     }
     free(tree_data);
     free(tree);
@@ -350,7 +351,7 @@ unsigned char * build_tree_recurrsive(const char *path , int *is_empty){
     return tree_hash;
 }
 
-const char *build_tree(const char *path){
+char *build_tree(const char *path){
        
     if(!path) return NULL;
 

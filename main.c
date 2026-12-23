@@ -244,6 +244,8 @@ void cat_file(const char *objHash , const char *type){
          goto deallocate_resourses;
     }
     int type_size = 0;
+
+
     if(memcmp(decompressed, "blob ", 5) == 0){
         type_size = 5;
     } 
@@ -264,7 +266,7 @@ void cat_file(const char *objHash , const char *type){
         goto deallocate_resourses;
     }
 
-    memcpy(size_text, decompressed + 5, digits);
+    memcpy(size_text, decompressed + type_size, digits);
     size_text[digits] = '\0';
 
    char *end;
@@ -288,7 +290,63 @@ void cat_file(const char *objHash , const char *type){
    
     if(strcmp(type , "-p") == 0){
         /* Output binary-safe content, without the NGit header. */
-        fwrite(separator + 1,1,object_size,stdout);
+
+        if(memcmp(decompressed, "blob", 4) == 0)
+            fwrite(separator + 1,1,object_size,stdout);
+        else if(memcmp(decompressed , "tree", 4) == 0){
+
+            char mode[7] = {0};
+            unsigned char raw_hash[20] = {0};
+            char hash_hex[41] = {0};
+
+            char *basename = NULL;
+            
+            size_t tree_data_size = object_size - ((separator + 1) - decompressed);
+             
+            size_t i = 0;
+
+            unsigned char *tree_data = separator +1;
+            
+            while(i < tree_data_size){
+                size_t mode_size = 0, basename_size = 0;
+                size_t mode_initial = i;
+                while(i < tree_data_size && tree_data[i] != ' '){
+                    mode_size++;
+                    i++;
+                }
+                
+                memcpy(mode, tree_data+ mode_initial, mode_size);
+                mode[mode_size] = '\0';
+                i++;
+                size_t basename_initail = i;
+                while(i < tree_data_size  && tree_data[i] != '\0'){
+                    basename_size++;
+                    i++;
+                }
+
+                basename = malloc(basename_size);
+            
+                memcpy(basename,  tree_data+basename_initail, basename_size);
+                i++;
+                basename[basename_size] = '\0';
+                memcpy(raw_hash, tree_data+i, 20);
+
+                //converting the object hash into hex decimal form
+                for(int i = 0; i < SHA_DIGEST_LENGTH; ++i){
+                   snprintf(hash_hex + i * 2, 3, "%02x", raw_hash[i]);
+                }
+                hash_hex[40] = '\0';
+                
+                if(strcmp(mode, "100644") == 0)
+                  printf("%s blob %s\t%s\n",mode , hash_hex, basename);
+                else if(strcmp(mode, "40000") == 0)
+                  printf("%s tree %s\t%s\n",mode , hash_hex, basename);
+                free(basename);
+                i += 20;
+
+
+            }
+        }
     }
     else if(strcmp(type , "-s") == 0){
         printf("%lu\n",object_size);
@@ -790,6 +848,7 @@ int main(int argc , char *argv[]){
 
         if(sha){
             printf("%s\n",sha);
+            free(sha);
         }
     }
     else
