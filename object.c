@@ -21,6 +21,17 @@ int is_directory_exists(const char *path) {
     return 0; // Path does not exist
 }
 
+int file_exists(const char *path) {
+    struct stat stats;
+
+    // stat() returns 0 if the path exists
+    if (stat(path, &stats) == 0) {
+        // Check if the existing path is a file
+        return S_ISREG(stats.st_mode);
+    }
+
+    return 0; // Path does not exist
+}
 unsigned char *create_object(const unsigned char *content, size_t contentSize, size_t *objectSize){
      
     if(content == NULL || objectSize == NULL){
@@ -90,6 +101,9 @@ int save_object(const unsigned char *object , size_t objectSize, char *hashHex){
         n = sprintf(filename,"%s/%s",dirname, hashHex+2);
         filename[n] = '\0';
         
+        if(file_exists(filename)){
+            goto end;
+        }
         //crating file for compressed blob object.
         int fd = open(filename, O_CREAT | O_WRONLY, 0777);
         //check if the file cretion failed.
@@ -106,6 +120,7 @@ int save_object(const unsigned char *object , size_t objectSize, char *hashHex){
         }
         
         close(fd);
+        end:
         free(compressed);
         return 1;
 }

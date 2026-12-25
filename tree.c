@@ -92,7 +92,15 @@ unsigned char * get_file_hash(const char *path){
 
     if(rawhash == NULL) return NULL;
     SHA1(blob, blobsize, rawhash);
-    
+    char hash_hex[41] = {0};
+    //converting the object hash into hex decimal form
+    for(int i = 0; i < SHA_DIGEST_LENGTH; ++i){
+        snprintf(hash_hex + i * 2, 3, "%02x", rawhash[i]);
+    }
+    hash_hex[40] = '\0';
+    if(save_object(blob , blobsize, hash_hex ) == 0){
+        fprintf(stderr,"failed to save %s blob\n", hash_hex);
+    }
     free(content);
     free(blob);
 
@@ -100,6 +108,20 @@ unsigned char * get_file_hash(const char *path){
 
 }
 
+int cmp(const void *a, const void *b){
+       
+    const TreeEntry *te1 = *(const TreeEntry* const*)a;
+    const TreeEntry *te2 = *(const TreeEntry* const*)b;
+
+    return strcmp(te1->basename, te2->basename);
+}
+void sort_tree_entries(ObjList *tree_entries){
+
+    if(!tree_entries) return;
+    
+    qsort(tree_entries->data, tree_entries->size, sizeof(TreeEntry*),cmp);
+
+}
 unsigned char *get_tree_data(ObjList *tree_entries, size_t *size){
     
     if(tree_entries == NULL || size == NULL) return NULL;
@@ -292,6 +314,8 @@ unsigned char * build_tree_recurrsive(const char *path , int *is_empty){
         *is_empty = 1;
         goto deallocte_resources;
     }
+
+    sort_tree_entries(&tree_entries);
     size_t tree_data_size = 0;
     unsigned char *tree_data = get_tree_data(&tree_entries, &tree_data_size);
 
